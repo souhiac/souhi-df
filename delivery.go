@@ -71,24 +71,28 @@ func startsTransfer(pk packet.Packet) bool {
 }
 
 func (c *connection) flush(d delivery) error {
-	// The proxy purges its old columns when it sees ChangeWorld. All other
-	// replies, particularly WorldReady, must follow the native updates.
+	// A second dimension switch can overtake the owner snapshot. Preserve the
+	// native prefix before the proxy purges it, never after the final announcement.
+	split := 0
 	for _, pk := range d.replies {
 		if pk.ID() == idChangeWorld {
+			for i := len(c.held) - 1; i > 0; i-- {
+				if _, ok := c.held[i].(*packet.ChangeDimension); ok {
+					split = i
+					break
+				}
+			}
+			if err := c.writeHeld(c.held[:split], d); err != nil {
+				return err
+			}
 			if err := c.source.WritePacket(pk); err != nil {
 				return err
 			}
+			break
 		}
 	}
-	for _, pk := range c.held {
-		if move, ok := pk.(*packet.MovePlayer); ok && d.correction && startsTransfer(move) {
-			corrected := *move
-			corrected.Yaw, corrected.HeadYaw, corrected.Pitch = d.yaw, d.yaw, d.pitch
-			pk = &corrected
-		}
-		if err := c.source.WritePacket(pk); err != nil {
-			return err
-		}
+	if err := c.writeHeld(c.held[split:], d); err != nil {
+		return err
 	}
 	clear(c.held)
 	c.held = c.held[:0]
@@ -98,6 +102,20 @@ func (c *connection) flush(d delivery) error {
 			if err := c.source.WritePacket(pk); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+func (c *connection) writeHeld(held []packet.Packet, d delivery) error {
+	for _, pk := range held {
+		if move, ok := pk.(*packet.MovePlayer); ok && d.correction && startsTransfer(move) {
+			corrected := *move
+			corrected.Yaw, corrected.HeadYaw, corrected.Pitch = d.yaw, d.yaw, d.pitch
+			pk = &corrected
+		}
+		if err := c.source.WritePacket(pk); err != nil {
+			return err
 		}
 	}
 	return nil
