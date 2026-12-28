@@ -71,17 +71,10 @@ func startsTransfer(pk packet.Packet) bool {
 }
 
 func (c *connection) flush(d delivery) error {
-	// A second dimension switch can overtake the owner snapshot. Preserve the
-	// native prefix before the proxy purges it, never after the final announcement.
 	split := 0
 	for _, pk := range d.replies {
 		if pk.ID() == idChangeWorld {
-			for i := len(c.held) - 1; i > 0; i-- {
-				if _, ok := c.held[i].(*packet.ChangeDimension); ok {
-					split = i
-					break
-				}
-			}
+			split = transferStart(c.held)
 			if err := c.writeHeld(c.held[:split], d); err != nil {
 				return err
 			}
@@ -105,6 +98,27 @@ func (c *connection) flush(d delivery) error {
 		}
 	}
 	return nil
+}
+
+// Dragonfly sends ChangeDimension followed by a self teleport, or just the
+// teleport for a switch within one dimension. Keep the pair together, but
+// flush terrain preceding another teleport before the proxy purges its view.
+func transferStart(held []packet.Packet) int {
+	start := 0
+	terrain := false
+	for i, pk := range held {
+		switch pk.(type) {
+		case *packet.LevelChunk, *packet.SubChunk, *packet.NetworkChunkPublisherUpdate:
+			terrain = true
+		case *packet.ChangeDimension:
+			start, terrain = i, false
+		case *packet.MovePlayer:
+			if terrain && startsTransfer(pk) {
+				start, terrain = i, false
+			}
+		}
+	}
+	return start
 }
 
 func (c *connection) writeHeld(held []packet.Packet, d delivery) error {

@@ -35,6 +35,10 @@ func TestWorldSnapshotOrdersHeldTerrain(t *testing.T) {
 			[]packet.Packet{change, ready}, []packet.Packet{change, move, publisher, column, section, ready}},
 		{"two switches", []packet.Packet{oldSwitch, oldColumn, switchBack, move, publisher, column},
 			[]packet.Packet{change}, []packet.Packet{oldSwitch, oldColumn, change, switchBack, move, publisher, column}},
+		{"two teleports in one dimension", []packet.Packet{move, publisher, column, section, move, publisher, column},
+			[]packet.Packet{change}, []packet.Packet{move, publisher, column, section, change, move, publisher, column}},
+		{"same dimension after a switch", []packet.Packet{oldSwitch, move, oldColumn, move, publisher},
+			[]packet.Packet{change}, []packet.Packet{oldSwitch, move, oldColumn, change, move, publisher}},
 		{"ordinary teleport", []packet.Packet{move, column}, nil, []packet.Packet{move, column}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
