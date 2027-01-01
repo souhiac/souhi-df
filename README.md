@@ -7,6 +7,13 @@ plugin on WaterdogPE. It runs inside the Go server and is attached to the authen
 [Transport-DF](https://github.com/souhiac/transport-df) listener. No Dragonfly fork or
 separate plugin loader is required.
 
+## PvP attack timing
+
+With Souhi v0.0.58, configure optional CPS normalization on the proxy under
+`combat.cps-normalization` or in the panel under **Souhi settings > Combat**.
+It defaults to off. The proxy uses hurt animations to estimate a 10-tick window.
+Dragonfly retains control of damage and knockback. No listener or protocol change is required.
+
 ## Running a server
 
 1. Build the [Transport-DF launcher](https://github.com/souhiac/transport-df#build-and-tests)
